@@ -1,21 +1,16 @@
-# `aletheia-frontier-specs` `[PRE-AUDIT / TEAM-OPEN]`
-
-**Formally Verified (`Lean 4.36.0` Pure-`Init`, `38/38` Literal `[]` Axioms) Theoretical Architectures & Collaborator Scale-Out Specifications**
+# `aletheia-frontier-specs`
 
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
 
 ---
 
-## Overview & Honest Scope
+Each of these four specifications isolates a mechanism that breaks down under naive scaling — unbounded test-time plasticity poisoned by adversarial contradiction, single-agent threshold filters defeated by sub-threshold collusion, quadratic ($h = 2$) optical feedback collapsing small-signal gain below 90%, and non-associative floating-point reductions drifting across distributed threads — because its governing invariant sits below the abstraction layer most software and hardware stacks operate on. Before committing multi-node cluster or silicon-foundry budgets beyond a single `8 GiB` consumer GPU, we anchored each architecture in three verifiable artefacts:
 
-This repository packages four formally grounded, collaborator-ready and grant-ready research specifications whose full-scale empirical validation exceeds a single `1× 8 GiB` consumer GPU workstation (multi-GPU NVLink / wafer-scale execution, 3D FDTD silicon photonics tape-outs, large multi-agent frontier LLM clusters, and distributed multi-node connectomics / robotics / verification clusters).
+1. A standalone **Pure-`Init` Lean `4.36.0` formal kernel** ([`lean/`](./lean/)) with **`38/38` theorems carrying literal `[]` axioms** (`0` `Mathlib`, `0` external packages, `0` `sorry`, `0` `Classical.choice`, `0` `propext`, `0` `Quot.sound`, `0` floats; verified via `lake build` with `0` warnings and `leanchecker --fresh` exiting `0` on every module).
+2. Four **clean-room Apache-2.0 technical monographs** ([`specs/`](./specs/)) with explicit prior-art attribution, explicit negative results / hardware kills, and concrete experimental protocols for multi-GPU and foundry scale-out.
+3. A **pure Python stdlib exact-$\mathbb{Q}$ reproducibility verifier** ([`scripts/verify_specs_exact_q.py`](./scripts/verify_specs_exact_q.py)) built on `fractions.Fraction` and exact integers (`0` floats, `0` `ast.Div`/`ast.Pow`, `0` bare `assert`s, `3× -I` bit-exact parity, and 21 domain-valid negative controls across 17 distinct error codes) that independently certifies every exact rational threshold, all 8 fixed-point `Q = 10^12` photonic sweep rows (`< 10^-9` -> `0.00000000` at `t=80`, exact `0/1` extinction by `t <= 100`), and all `127-bit` `DetReduce` invariants in `< 2 s` (15-seed empirical tables in `specs/` report external controlled benchmark results).
 
-Every mathematical claim is anchored by:
-1. A standalone **Pure-`Init` Lean `4.36.0` formal kernel** ([`lean/`](./lean/)) with **`38/38` theorems carrying literal `[]` axioms** (`0` `Mathlib`, `0` external packages, `0` `sorry`, `0` `Classical.choice`, `0` `propext`, `0` `Quot.sound`, `0` floats; verified via `lake build` with `0` warnings and `leanchecker --fresh RC=0` on every module).
-2. Four **clean-room Apache-2.0 technical monographs** ([`specs/`](./specs/)) with explicit prior-art attribution, explicit negative results / hardware kills, and concrete collaborator/grant experimental protocols.
-3. A **pure Python stdlib exact-$\mathbb{Q}$ reproducibility verifier** ([`scripts/verify_specs_exact_q.py`](./scripts/verify_specs_exact_q.py)) using `fractions.Fraction` and exact integer arithmetic (`0` floats, `0` `ast.Div`/`ast.Pow`, `0` bare `assert`s, `3× -I` bit-exact parity, and domain-valid negative controls) that independently certifies every exact rational threshold, all 8 fixed-point `Q = 10^12` photonic sweep rows (`< 10^-9` -> `0.00000000` at `t=80`, exact `0/1` extinction by `t <= 100`), and all `127-bit` `DetReduce` invariants in `< 2 s` (15-seed empirical tables in `specs/` report external controlled benchmark results).
-
-> **Honest Scope Disclosure:** Controlled CPU micro-benchmarks and reduced-order lattice models summarized in `specs/` establish formal invariants, sharp obstructions, and mechanistic laws prior to multi-GPU cluster and foundry deployment. They are **not** full-scale 35B–405B LLM pretraining or 3D Maxwell silicon tape-out claims; every section separates locally verified results from collaborator/grant scale-out experiments and documents every empirical kill without moving thresholds.
+> **Honest Scope:** Controlled CPU micro-benchmarks and reduced-order lattice models reported in `specs/` establish formal invariants, sharp obstructions, and mechanistic laws prior to cluster and foundry execution. They are **not** full-scale 35B–405B LLM pretraining runs or 3D Maxwell silicon tape-outs; every monograph separates locally certified Lean and exact-$\mathbb{Q}$ invariants from external 15-seed empirical tables and scale-out experiments, and records every empirical kill without moving thresholds.
 
 ---
 
@@ -24,7 +19,7 @@ Every mathematical claim is anchored by:
 ```text
 aletheia-frontier-specs/
 ├── LICENSE                                                    # Apache-2.0
-├── README.md                                                  # This file ([PRE-AUDIT / TEAM-OPEN])
+├── README.md                                                  # Overview, proof index & verification guide
 ├── lean/                                                      # Standalone Pure-Init Lean 4.36.0 Lake package
 │   ├── lean-toolchain                                         # leanprover/lean4:v4.36.0
 │   ├── lakefile.toml                                          # Zero external dependencies
@@ -33,7 +28,7 @@ aletheia-frontier-specs/
 │   ├── QuorumQuenchingSafety.lean                             #  8/8 literal []-axiom theorems
 │   ├── MultiChannelQSIContraction.lean                        # 13/13 literal []-axiom theorems
 │   └── VerifyAxioms.lean                                      # Unified #print axioms (38/38 literal [])
-├── specs/                                                     # Collaborator & grant-ready monographs (Apache-2.0)
+├── specs/                                                     # Technical monographs & experimental protocols (Apache-2.0)
 │   ├── 01_CAUSAL_ENDOCRINE_DUALITY_AND_TENSOR_TILE_IC.md      # Dual-center ΔW_ctx + Tensor-Tile IC Bend/HVM2 fork
 │   ├── 02_QUORUM_QUENCHING_MULTI_AGENT_SAFETY.md              # Multi-channel QSI, Anti-Selection, OrthTriad, Council
 │   ├── 03_HIGHER_ORDER_PHOTONIC_AVALANCHE_CONTROL.md          # h=2 Kerr kill (71.79%<90%) -> h>=4 coupled microrings
