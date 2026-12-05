@@ -1,6 +1,14 @@
 name = "AletheiaFrontierSpecs"
 version = "0.1.0"
-defaultTargets = ["CausalEndocrineGate", "QuorumQuenchingSafety", "MultiChannelQSIContraction", "VerifyAxioms"]
+defaultTargets = [
+  "CausalEndocrineGate",
+  "QuorumQuenchingSafety",
+  "MultiChannelQSIContraction",
+  "HBRIIntertwiner",
+  "Packed24Ternary",
+  "FlowCutConservation",
+  "VerifyAxioms",
+]
 
 [[lean_lib]]
 name = "CausalEndocrineGate"
@@ -10,6 +18,15 @@ name = "QuorumQuenchingSafety"
 
 [[lean_lib]]
 name = "MultiChannelQSIContraction"
+
+[[lean_lib]]
+name = "HBRIIntertwiner"
+
+[[lean_lib]]
+name = "Packed24Ternary"
+
+[[lean_lib]]
+name = "FlowCutConservation"
 
 [[lean_lib]]
 name = "VerifyAxioms"
