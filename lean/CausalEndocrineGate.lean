@@ -787,7 +787,7 @@ theorem atomic_rollback_exact_z (wBase delta : Z) :
     zEq (rollbackLoraZ (applyLoraZ wBase delta) delta) wBase :=
   zAdd_sub_cancel wBase delta
 
-/-! ## Section 6: Exact `D³` Quadratic Annihilation & `B2 Pro` Hardware Witnesses -/
+/-! ## Section 6: Exact `D³` Quadratic Annihilation & Reference `8 GiB` Hardware Witnesses -/
 
 /-- Forward finite differences `Delta^1`, `Delta^2`, `Delta^3` over exact signed integers `Z`. -/
 def d1Z (f : Nat → Z) (t : Nat) : Z := zSub (f (t + 1)) (f t)
@@ -917,8 +917,8 @@ theorem nat_lt_of_add_eq (a b d : Nat) (h : a + 1 + d = b) : a < b := by
   rw [Nat.add_zero] at h1
   exact h1
 
-/-- Theorem 17: Concrete exact-integer `SiliQwen-4 B2 Pro` GPU–CPU PCIe & VRAM witnesses
-(zero floats; includes explicit PCIe Gen4x8 11 MiB bandwidth boundary). -/
+/-- Theorem 17: Concrete exact-integer GPU–CPU PCIe & VRAM witnesses for a reference
+8 GiB 35B-A3B 128K budget (zero floats; includes explicit PCIe Gen4x8 11 MiB bandwidth boundary). -/
 theorem b2pro_pcie_and_budget_witnesses :
     -- (1) 5.5 MiB active ping-pong/INT8 LoRA slot < 0.5 ms on PCIe Gen4x8 (12 GB/s)
     5767168 * 2000 < 12000000000 ∧
@@ -926,7 +926,7 @@ theorem b2pro_pcie_and_budget_witnesses :
     12000000000 < 11534336 * 2000 ∧
     -- (3) Full 11.0 MiB BF16 < 0.5 ms on PCIe Gen4x16 (24 GB/s)
     11534336 * 2000 < 24000000000 ∧
-    -- (4) 11.0 MiB double-buffered LoRA + 64 KiB Center-2 state fits inside 128K B2 Pro free VRAM (34 MiB)
+    -- (4) 11.0 MiB double-buffered LoRA + 64 KiB Center-2 state fits inside 34 MiB 128K free VRAM budget
     11534336 + 65536 < 34 * 1048576 ∧
     -- (5) Exact fixed-point Q=1024 shift witnesses
     divQ 1024 = 1 ∧ divQ 1023 = 0 ∧ divQ (1024 * 1024) = 1024 := by

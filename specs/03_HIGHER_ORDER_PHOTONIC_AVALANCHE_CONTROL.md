@@ -27,7 +27,7 @@ This monograph derives **analytically** why `h = 2` hits the `71.79%` ceiling an
 Consider a periodic ring lattice of $L = 16$ identical coupled silicon microrings with nearest-neighbor evanescent coupling $J = 4/25 = 0.16$, linear intrinsic cavity loss $\delta_{\mathrm{opt}} = 6/25 = 0.24$, nonlinear Kerr/thermal feedback amplitude $\beta_{\mathrm{nl}} = 21/20 = 1.05$, baseline cavity knee $K_A = 13/20 = 0.65$, and nonlinear drop-port sink knee $K_S = 7/20 = 0.35$. At discrete round-trip step $t$:
 $$E_j^{\mathrm{loc}} = (1 - 2J) P_j^{(t)} + J\bigl(P_{j-1}^{(t)} + P_{j+1}^{(t)}\bigr),$$
 $$P_j^{(t+1)} = \max\!\left(0,\; \Bigl(1 - \delta_{\mathrm{opt}} - s_{\mathrm{att}} - k_{\mathrm{qq,nl}}\frac{(E_j^{\mathrm{loc}})^{h_{\mathrm{sink}}}}{K_S^{h_{\mathrm{sink}}} + (E_j^{\mathrm{loc}})^{h_{\mathrm{sink}}}}\Bigr) E_j^{\mathrm{loc}} + \frac{\beta_{\mathrm{nl}}(E_j^{\mathrm{loc}})^{h_{\mathrm{gain}}}}{\kappa^{h_{\mathrm{gain}}} + (E_j^{\mathrm{loc}})^{h_{\mathrm{gain}}}}\right),$$
-where $\kappa = K_A(1 + I/K_I)$. In the `h = 2` baseline (`k_qq_nl = 21/50 = 0.42`, `I/K_I = 5/4 = 1.25`, `kappa = 117/80 = 1.4625`):
+where $\kappa = K_A(1 + I/K_I)$. In the exact integer fixed-point discretization (`Q = 10^12`, zero floats) executed by [`scripts/verify_specs_exact_q.py`](../scripts/verify_specs_exact_q.py), each rational update term (`E_j^loc`, dynamic `kappa`, nonlinear drop-port `sink_loss`, nonlinear Kerr `nl`, and linear decay `lin`) uses exact integer floor truncation (`//`) at scale `Q = 10^12`, and the 80-step avalanche stress initializes all 16 rings to a uniform `0.01` (`Q // 100`) optical background plus localized defect spikes `P_0^(0) = 1.30`, `P_1^(0) = 1.05`. In the `h = 2` baseline (`k_qq_nl = 21/50 = 0.42`, `I/K_I = 5/4 = 1.25`, `kappa = 117/80 = 1.4625`):
 
 | `L = 16` Ring Control Arm (`15` Blind Seeds × `12` Defect-Spike Trials) | Parasitic Avalanche Lock Rate | Linear Small-Signal Gain Preservation (`t = 0..39`, Ring `0 -> 4`) | Gain Ratio vs. Static Attenuation | Verdict vs. `>= 90%` Target |
 | :--- | :---: | :---: | :---: | :---: |
@@ -66,7 +66,7 @@ Crucially, while the avalanche-suppression threshold $C_h$ increases by only `13
 
 ### 3.2 Exact Fixed-Point (`Q = 10^12`) Verification of Two `h >= 4` Photonic Architectures
 
-Both architectures below are verified with zero floating-point arithmetic in [`scripts/verify_specs_exact_q.py`](../scripts/verify_specs_exact_q.py) on the exact `L = 16` coupled ring lattice (`40`-step small-signal pulse + `80`-step `E_0=1.30, E_1=1.05` avalanche stress):
+Every row in both tables below — plus the `72.4801%` sink-only ablation in §2.2 — is executed and exact-asserted with zero floating-point arithmetic (`< 10^-9` -> exact `0.00000000` at 8 decimals at `t = 80`, reaching exact integer extinction `0/1` in `Q = 10^12` by `t = 88..94 <= 100`, with half-up 4-decimal parity on `raw_avalanche_mean` and `gain_preservation_pct`) in [`scripts/verify_specs_exact_q.py`](../scripts/verify_specs_exact_q.py) on the exact `Q = 10^12` `L = 16` coupled ring lattice (`40`-step small-signal pulse + `80`-step `0.01` background with `P_0^(0)=1.30, P_1^(0)=1.05` avalanche stress; note that linear cavity decay `(1 - 0.24)^80 = 0.76^80 ≈ 2.91 × 10^-10` leaves `1.9 × 10^-11`–`1.16 × 10^-10` at `t = 80` before floor-truncating to exact `0/1` by `t = 94`):
 
 #### Architecture A — Cascaded Higher-Order CROW / Two-Stage Coupled Microring (`h_gain = h_sink = h`)
 Cascading two coupled microrings per unit cell yields an effective quartic transfer cooperativity ($h = 4$):

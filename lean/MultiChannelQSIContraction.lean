@@ -985,15 +985,6 @@ theorem T2_diagonal_gershgorin_qsi_contraction
       exact False.elim (nat_lt_irrefl (infNorm x) hdrop)
   exact And.intro h1 (And.intro h2 (And.intro h3 h4))
 
-theorem gershgorin_row_geom (r x : Vec4) (D R : Nat)
-    (hDpos : 0 < D) (hR : rowSum r ≤ R) (hD : D ≤ D) :
-    D * divFloor (dot4 r x) D ≤ R * infNorm x := by
-  have _ := hD
-  have h1 : D * divFloor (dot4 r x) D ≤ dot4 r x := divFloor_mul_le (dot4 r x) D hDpos
-  have h2 : dot4 r x ≤ rowSum r * infNorm x := dot4_le_rowSum_mul_infNorm r x
-  have h3 : rowSum r * infNorm x ≤ R * infNorm x := nat_mul_le_mul_right hR (infNorm x)
-  exact Nat.le_trans h1 (Nat.le_trans h2 h3)
-
 theorem qsiLinStep_geom_one (W : Mat4) (delta k x : Vec4) (R D : Nat)
     (hDpos : 0 < D)
     (hR0 : rowSum W.r0 ≤ R) (hR1 : rowSum W.r1 ≤ R)

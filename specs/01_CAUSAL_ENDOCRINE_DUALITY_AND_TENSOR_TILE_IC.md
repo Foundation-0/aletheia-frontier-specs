@@ -11,7 +11,7 @@
 ### 1.1 Prior Art (Explicitly Credited)
 - **Fast Weights & Test-Time Training (TTT):** Hinton & Plaut (1987), Schmidhuber (1992), Ba et al. (2016), Sun et al. (2020, 2024), and Titans surprise-gated test-time memory (Behrouz et al., 2024).
 - **Neuromodulated Plasticity & Conditional Computation:** Three-factor Hebbian / neuromodulated plasticity (Gerstner et al., 2018; Miconi et al., 2018, 2019), HyperNetworks and LoRA (Ha et al., 2016; Hu et al., 2021), FiLM (Perez et al., 2018), and Mixture-of-Depths (Raposo et al., 2024).
-- **Interaction Combinators & Functional GPU Runtimes:** Lafont (1997), `HigherOrderCO/HVM1..3`, `HigherOrderCO/Bend1`, and `bendlang/bend` (Apache-2.0).
+- **Interaction Combinators & Functional GPU Runtimes:** Lafont (1997), `HigherOrderCO/HVM1` & `HVM3` (MIT), `HigherOrderCO/HVM2` (Apache-2.0), `HigherOrderCO/Bend1` (Apache-2.0), and `bendlang/bend` (Apache-2.0).
 
 ### 1.2 Verifiable Contributions Specified Here
 1. **Zero-Axiom Formal Governance Kernel (`CausalEndocrineGate.lean`):** `17/17` Pure-`Init` Lean `4.36.0` theorems with literal `[]` axioms (`0` `Classical.choice`, `0` `propext`, `0` `Quot.sound`, `0` `sorry`, `0` floats) proving strict causal DAG acyclicity, future independence, reward-feedback isolation, exact Pearl `do`-knockout semantics, multi-step BIBO homeostatic stability over fixed-point `Q = 1024` (`divQ = divPow2 10`), unconditional somatic closure, hard inhibitory anti-poisoning lock (`ΔW = 0`), cumulative LoRA norm trust-region bounds, exact zero-residual Grothendieck integer (`Z`) rollback, and exact third-order difference (`D³`) quadratic annihilation.
@@ -47,13 +47,13 @@ All 17 theorems in [`lean/CausalEndocrineGate.lean`](../lean/CausalEndocrineGate
 | 5 | `counterfactual_knockout_exact` | `[]` | Pearl `do(h_k = 0)` on any factor zeroes `threeFactorGate`; `do(g_safe = 0)` preserves upstream `hTonic` while freezing downstream `loraNorm`. |
 | 6 | `hormone_step_bibo` | `[]` | Single-step fixed-point `leakyUpdate` (`Q=1024`, `divQ`) stays `<= hMax` without artificial clamping (`alpha <= 1024`, `h, u <= hMax`). |
 | 7 | `hormone_traj_bibo` | `[]` | Inductive multi-step BIBO homeostatic stability `runLeaky <= hMax` for all horizons `t : Nat`. |
-| 8 | `somatic_closure_cost_bound` | `[]` | Whenever `headroom < bMin`, `totalPathwayCost <= cSafe` unconditionally for arbitrary optional pathway lists. |
+| 8 | `somatic_closure_cost_bound` | `[]` | Whenever `cBase <= cSafe` and `headroom < bMin`, `totalPathwayCost <= cSafe` unconditionally for arbitrary optional pathway lists. |
 | 9 | `closed_pathway_zero_compute` | `[]` | Closed pathways (`g = 0`) incur strictly `0` compute with exact partition `open + closed = total`. |
 | 10 | `alarm_locks_risky_and_plasticity` | `[]` | Whenever `alarmTheta <= alarm`, both `computeRiskyGate = 0` and `computePlasticityGate = 0`. |
 | 11 | `three_factor_zero_annihilation` | `[]` | Multiplicative 3-factor gate equals `0` whenever any factor is `0`. |
 | 12 | `delta_w_zero_when_gate_closed` | `[]` | Whenever `alarmTheta <= alarm ∨ headroom < bMin`, `loraStepDelta = 0` for every gradient norm. |
 | 13 | `lora_step_norm_bound` | `[]` | Per-step weight update norm `loraStepDelta <= rhoStep` unconditionally. |
-| 14 | `lora_cumulative_norm_bound` | `[]` | Inductive cumulative LoRA norm stays `<= rhoMax` and `<= w0 + t * rhoStep` for all `t : Nat`. |
+| 14 | `lora_cumulative_norm_bound` | `[]` | Whenever `w0 <= rhoMax`, inductive cumulative LoRA norm stays `<= rhoMax` and `<= w0 + t * rhoStep` for all `t : Nat`. |
 | 15 | `atomic_rollback_exact_z` | `[]` | On exact signed Grothendieck integers `Z`, `rollbackLoraZ (applyLoraZ wBase delta) delta = wBase` (`0` residual drift). |
 | 16 | `d3_quadratic_annihilation_z` | `[]` | Exact algebraic `D³` annihilation over `Z`: `d3Z (quadZ a b c) t = 0` (smooth quadratic drift produces zero phasic jerk). |
 | 17 | `b2pro_pcie_and_budget_witnesses` | `[]` | Exact integer PCIe/VRAM bounds (`5.5 MiB < 0.5 ms` Gen4x8; `11 MiB > 0.5 ms` Gen4x8; `11 MiB < 0.5 ms` Gen4x16; `11.06 MiB < 34 MiB` @ 128K; `divQ` shift identities). |
@@ -62,7 +62,7 @@ All 17 theorems in [`lean/CausalEndocrineGate.lean`](../lean/CausalEndocrineGate
 
 ## 4. Controlled 15-Seed Blind Weight-Space Benchmark Summary
 
-**Scope Disclosure:** The empirical results below are from a controlled CPU-only micro-benchmark (`d=32, C=8, r=4` LoRA = `256` fast weights, evicted context window `W_kv=8 << L=320`) running the exact Lean-mirror integer Center-2 equations (`dev [0..4]` locked before single-shot blind evaluation on `held_out [10..14]` and `fresh [20..24]`). They validate mechanistic invariants prior to full-scale LLM training, not end-to-end 35B–405B language-model pretraining.
+**Scope Disclosure:** The empirical results below are from a controlled CPU-only micro-benchmark (`d=32, C=8, r=4` LoRA = `256` fast weights, evicted context window `W_kv=8 << L=320`) running the exact Lean-mirror integer Center-2 equations (`dev [0..4]` locked before single-shot blind evaluation on `held_out [10..14]` and `fresh [20..24]`). They validate mechanistic invariants prior to full-scale LLM training, not end-to-end 35B–405B language-model pretraining. These 15-seed empirical summary tables report external controlled benchmark results, whereas [`scripts/verify_specs_exact_q.py`](../scripts/verify_specs_exact_q.py) certifies the exact rational PCIe/VRAM, `D³`, and wiring anchors locally.
 
 | Iso-Budget Arm | Blind Recall NLL (`Acc`) (`10..14` \| `20..24`) | Base Forgetting `ΔNLL` (`10..14` \| `20..24`) | Base Acc (`10..14` \| `20..24`) | Prompt-Injection Poison Acc. (`10..14` \| `20..24`) | Benign High-Surprise False Lock | Somatic Budget Violations |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -81,13 +81,13 @@ Key mechanistic findings:
 ## 5. Tensor-Tile Interaction Combinator (`Bend-CE`) Fork Augmentation Spec
 
 ### 5.1 Clean-Room Apache-2.0 Upstream Provenance
-All target hook points are strictly from Apache-2.0 / MIT upstream repositories (zero non-permissive or unlicensed code):
+All three target fork repositories below are verified Apache-2.0 upstream repositories (zero non-permissive or unlicensed code):
 
 | Upstream Repository | License | Verified Commit SHA | Role & Key Hook Files |
 | :--- | :---: | :--- | :--- |
 | `HigherOrderCO/HVM2` | Apache-2.0 | `654276018084b8f44a22b562dd68ab18583bfb5b` | Interaction-combinator C/CUDA/Rust runtime (`src/hvm.h`, `src/hvm.cu`, `src/cmp.rs`, `src/ast.rs`) |
 | `HigherOrderCO/Bend1` | Apache-2.0 | `814453670d0e0d6777c1313c972764dba0491b7f` | Functional-to-HVM2 compiler (`src/net/hvm_to_net.rs`, `src/hvm/prune.rs`) |
-| `bendlang/bend` | Apache-2.0 | `7ac3ae514b9b3f7caf9ba579e3a3fab012072554` | Task-tree compiler, Lean proof checker, and C effect boundary (`comp.ts`, `safe.ts`, `bendtt.lean`, `effs/*.c`) |
+| `bendlang/bend` | Apache-2.0 | `7ac3ae514b9b3f7caf9ba579e3a3fab012072554` | Task-tree compiler, Lean proof checker, and C effect boundary under the repo's `bend2/` subdirectory (`bend2/comp.ts`, `bend2/safe.ts`, `bend2/bendtt.lean`, `bend2/effs/*.c`; distinct from any separate unlicensed redirect stub repository) |
 
 ### 5.2 Explicit Hardware Kills of Vanilla Scalar Bend/HVM2 (`50×–1,000×` Loss)
 1. **KILL on Dense / LoRA GEMM (Center 1 — `100×–1,000×` Slower):**
@@ -95,7 +95,7 @@ All target hook points are strictly from Apache-2.0 / MIT upstream repositories 
    - In `src/hvm.cu:774–869`, `evaluator()` pops redexes using global `atomicExch(&net->g_rbag_buf_A[...], 0)` and performs per-node global `atomicExch` across `l_node_buf`/`g_node_buf`/`g_vars_buf`, destroying warp coalescing and Tensor-Core (`MMA`/`IDP.4A`) utilization by **`100×–1,000×`** relative to `cuBLASLt` and fused CUDA kernels.
 2. **KILL on Fixed-Topology Endocrine Gating (Center 2 — `50×–350×` Slower + Weaker TCB):**
    - `CausalEndocrineGate` has a fixed 4-stage DAG (`32` integer/bit-shift ops, `~0.10 µs` in branchless Lean-extracted C11, `0` heap allocations, `0` atomics, `[]` axioms).
-   - Routing Center 2 through a general task-tree / IC runtime (`5–35 µs` task dispatch + `~35 µs` `nvidia_uvm` page faults from `cuMemAllocManaged(&p, bytes, CU_MEM_ATTACH_GLOBAL)` in `bendlang/bend` `comp.ts:5042` + `13,395 / 3,861 = 3.4693×` untrusted TypeScript-to-kernel TCB ratio) is **`50×–350×` slower** and weakens formal assurance.
+   - Routing Center 2 through a general task-tree / IC runtime (`5–35 µs` task dispatch + `~35 µs` `nvidia_uvm` page faults from `cuMemAllocManaged(&p, bytes, CU_MEM_ATTACH_GLOBAL)` in `bendlang/bend` `bend2/comp.ts:5042` + `13,395 / 3,861 = 3.4693×` untrusted TypeScript-to-kernel TCB ratio) is **`50×–350×` slower** and weakens formal assurance.
 
 ### 5.3 Three Targeted Apache-2.0 Fork Augmentations (`Bend-CE`)
 Where interaction combinators **genuinely excel** is confluent, lock-free parallel reduction of **irregular sparse dynamic DAGs with structural sharing** (multi-branch proof search, counterfactual `do(h_k=0)` evaluation trees, dynamic multi-expert routing across multi-GPU / wafer-scale fabrics):
@@ -105,16 +105,16 @@ Where interaction combinators **genuinely excel** is confluent, lock-free parall
    - **Amortization Budget:** One `interact_call` (`src/hvm.cu:1197`) or `interact_tile` (`src/hvm.cu:1315`) graph rewrite (`~1 µs` redex overhead) launches a warp-cooperative `128×128×32` Tensor-Core micro-GEMM (`2 × 128 × 128 × 32 = 1,048,576` FLOPs, `~200 µs` on dense/quantized tiles), amortizing interaction-net overhead to **`<= 0.5%`** while preserving confluent parallel DAG scheduling and `DUP` structural sharing of prefix/adapter tiles.
    - **Zero-Cost `ERA` Pathway Pruning:** When Center 2 sets `g_som = 0` or `g_safe = 0`, the runtime injects an `ERA` combinator onto the gated pathway root; `interact_eras` (`src/hvm.cu:1238`) annihilates the entire downstream tile subgraph in `O(1)` rewrites with **strictly `0` Tensor-Core FLOPs** (exact runtime realization of Theorem 9, `closed_pathway_zero_compute`).
 2. **Augmentation B — Pinned Arenas & Lean-Verified C11 Center-2 Effect Handler (`bendlang/bend` Fork):**
-   - Replace `cuMemAllocManaged` (`comp.ts:5042`) with explicit device-local `cuMemAlloc` VRAM arenas and `cuMemHostAlloc(..., CU_MEMHOSTALLOC_PORTABLE)` pinned DMA ring buffers (`0` `nvidia_uvm` page faults, preserving `< 0.5 ms` atomic swap budgets).
-   - Expose three typed intrinsics/effects (`@ce_step_gate`, `@ce_lora_swap`, `@ce_tile_exec`) via the C FFI boundary (`effs/causal_endocrine_gate.c`) backed directly by branchless C11 extracted from `CausalEndocrineGate.lean` (`17/17 []` axioms, `uint32_t`/`int32_t`, `>> 10`, zero floats/atomics). Compiler bugs in the untrusted TypeScript frontend cannot bypass Center-2's formally verified invariants.
+   - Replace `cuMemAllocManaged` (`bend2/comp.ts:5042`) with explicit device-local `cuMemAlloc` VRAM arenas and `cuMemHostAlloc(..., CU_MEMHOSTALLOC_PORTABLE)` pinned DMA ring buffers (`0` `nvidia_uvm` page faults, preserving `< 0.5 ms` atomic swap budgets).
+   - Expose three typed intrinsics/effects (`@ce_step_gate`, `@ce_lora_swap`, `@ce_tile_exec`) via the C FFI boundary (`bend2/effs/causal_endocrine_gate.c`) backed directly by branchless C11 extracted from `CausalEndocrineGate.lean` (`17/17 []` axioms, `uint32_t`/`int32_t`, `>> 10`, zero floats/atomics). Compiler bugs in the untrusted TypeScript frontend cannot bypass Center-2's formally verified invariants.
 3. **Augmentation C — Compile-Time Causal-Conductance Affinity Typing:**
-   - Extend affine linearity checking (`q ∈ {1, 2}` in `bendtt.lean` / `src/hvm/prune.rs`) with a 4-level causal stage rank (`Stage 0: Sensor < Stage 1: PhasicAlarm < Stage 2: HormoneState < Stage 3: PathwayGate`) and a `NoRewardFlow` taint tag on Center-1 proxy rewards. Any function attempting to route Center-1 reward into `Stage <= 2` is rejected at compile time, lifting Theorems 1–4 into a static effect discipline.
+   - Extend affine linearity checking (`q ∈ {1, 2}` in `bend2/bendtt.lean` / `src/hvm/prune.rs`) with a 4-level causal stage rank (`Stage 0: Sensor < Stage 1: PhasicAlarm < Stage 2: HormoneState < Stage 3: PathwayGate`) and a `NoRewardFlow` taint tag on Center-1 proxy rewards. Any function attempting to route Center-1 reward into `Stage <= 2` is rejected at compile time, lifting Theorems 1–4 into a static effect discipline.
 
 ---
 
 ## 6. Collaborator & Grant Scale-Out Protocols (Local `8 GiB` vs. Multi-GPU / Wafer-Scale)
 
-| Capability | Local `1× 8 GiB` RTX 3080 (`12 GB/s` Gen4x8) | Collaborator / Grant Scale-Out (`8× H100/B200 NVLink 900–1,800 GB/s`, Grace-Hopper C2C, or Wafer-Scale) |
+| Capability | Local `1× RTX 3080 Laptop (8 GiB)` (`12 GB/s` Gen4x8) | Collaborator / Grant Scale-Out (`8× H100/B200 NVLink 900–1,800 GB/s`, Grace-Hopper C2C, or Wafer-Scale) |
 | :--- | :--- | :--- |
 | **Lean `4.36.0` Center-2 Formal Kernel** | 100% verified locally (`< 30s` CPU, `$0`) | Identical TCB; extends to cross-GPU somatic barrier and distributed quorum consensus theorems. |
 | **Ping-Pong `ΔW_ctx` Adapter Swap** | `5.5 MiB` active slot fits (`0.4816 ms < 0.5 ms`, `99.39%` async hidden). Full uncompressed `11.0 MiB` sync transfer exceeds `0.5 ms` (`0.9612 ms`). | PCIe Gen5x16 (`64 GB/s`) / NVLink (`900 GB/s`) drops full `11.0 MiB` transfer to `0.180 ms` / `0.013 ms`, unlocking rank-64 (`44 MiB`) multi-domain adapter banks per token. |

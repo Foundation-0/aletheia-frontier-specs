@@ -2,20 +2,22 @@
 """Exact-Q reproducibility verifier for aletheia-frontier-specs.
 
 Pure Python 3 stdlib (fractions.Fraction + exact integers):
-- Zero floating-point literals, zero float() calls, zero ast.Div ('/'), zero bare asserts.
-- Verifies all core rational thresholds and exact integer invariants across the 4 monographs
-  and 3 Lean 4.36.0 modules in < 2 s:
+- Zero floating-point literals, zero float() calls, zero ast.Div ('/'), zero ast.Pow ('**'),
+  zero pow() calls, zero float format specs, zero bare asserts.
+- Verifies all core rational thresholds, all 8 fixed-point Q=10^12 photonic sweep rows,
+  and exact integer invariants across the 4 monographs and 3 Lean 4.36.0 modules in < 2 s:
     1. Multi-channel QSI Gershgorin contraction (rho_inf = 4/7) & Farkas barrier (min_slack = 6)
        plus rank-3 evasion witness matching MultiChannelQSIContraction.T4_concrete_d4_witnesses.
     2. Riccati spectral loop bound G_3(3/5) = 49/25 <= 2 < G_4(3/5) = 272/125 & G_3(5/8) = 129/64 > 2.
-    3. Higher-order photonic Kerr h=2 vs h=4 non-avalanche criterion (h^h (D*kappa)^h > (h-1)^(h-1) beta^h)
-       and exact Q=10^12 L=16 coupled microring gain boundary (cascaded h=2 71.79% vs h=4 99.95%;
-       physical h_gain=2 + dynamic limiter h_ctrl=2 88.02% vs h_ctrl=4 98.87%).
+    3. Higher-order photonic Kerr h=2..6 non-avalanche criterion (h^h (D*kappa)^h > (h-1)^(h-1) beta^h)
+       and ALL 8 exact Q=10^12 L=16 coupled microring sweep rows (cascaded h=2,3,4,6; sink-only ablation
+       72.4801%; physical h_gain=2 + dynamic limiter h_ctrl=2,4,6) with exact ctrl_av == 0/1 and half-up
+       rounding parity on raw_avalanche_mean.
     4. Exact 127-bit 2-limb signed DetReduce domain [-2^126, 2^126 - 1], fail-closed overflow guard,
        and 0-bit permutation / Split-K associativity invariance across 16 permutations.
     5. Causal Endocrine PCIe Gen4x8/Gen4x16 witnesses, Q=1024 shift, D^3 quadratic nullspace,
-       DI-1/DI-2 orthogonal wiring laws, and anti-selection evolutionary fitness oracle.
-    6. 13 domain-valid negative controls hitting distinct named semantic error codes + self-AST audit.
+       DI-1/DI-2 orthogonal wiring laws, council +65.67 pp unrounded gain, and anti-selection fitness oracle.
+    6. 21 domain-valid negative controls hitting distinct named semantic error codes + hardened self-AST audit.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ DETREDUCE_LIMB_BITS = 63
 DETREDUCE_LIMB_MASK = (1 << DETREDUCE_LIMB_BITS) - 1
 DETREDUCE_127B_MIN = -(1 << 126)
 DETREDUCE_127B_MAX = (1 << 126) - 1
-FIXED_Q_PHOTONIC = 10**12
+FIXED_Q_PHOTONIC = 1_000_000_000_000
 
 
 class SpecVerificationError(Exception):
@@ -74,9 +76,67 @@ def frac_div(a: Fraction, b: Fraction) -> Fraction:
     return Fraction(a.numerator * b.denominator, a.denominator * b.numerator)
 
 
+def exact_pow_int(base: int, exp: int) -> int:
+    """Exact nonnegative integer exponentiation using multiplication only (zero ast.Pow/pow)."""
+    require_strict_int(base, "base")
+    require_strict_int(exp, "exp")
+    require_ok(exp >= 0, "ERR_NEG_EXPONENT", f"negative exponent forbidden: {exp}")
+    result = 1
+    factor = base
+    rem = exp
+    while rem > 0:
+        if rem & 1:
+            result *= factor
+        rem >>= 1
+        if rem > 0:
+            factor *= factor
+    return result
+
+
+def exact_pow_frac(base: Fraction, exp: int) -> Fraction:
+    """Exact nonnegative Fraction exponentiation using multiplication only (zero ast.Pow/pow)."""
+    require_strict_frac(base, "base")
+    require_strict_int(exp, "exp")
+    require_ok(exp >= 0, "ERR_NEG_EXPONENT", f"negative exponent forbidden: {exp}")
+    return Fraction(exact_pow_int(base.numerator, exp), exact_pow_int(base.denominator, exp))
+
+
 def fmt_q(val: Fraction) -> str:
     require_strict_frac(val, "val")
     return f"{val.numerator}/{val.denominator}"
+
+
+def round_half_up_q(val: Fraction, decimals: int = 4) -> Fraction:
+    """Round exact Fraction half-up to 10^(-decimals) strictly in exact integers."""
+    require_strict_frac(val, "val")
+    require_strict_int(decimals, "decimals")
+    require_ok(decimals >= 0, "ERR_NEG_DECIMALS", "decimals must be >= 0")
+    scale = exact_pow_int(10, decimals)
+    scaled_num = val.numerator * scale
+    den = val.denominator
+    neg = scaled_num < 0
+    abs_num = -scaled_num if neg else scaled_num
+    rounded = (2 * abs_num + den) // (2 * den)
+    return Fraction(-rounded if neg else rounded, scale)
+
+
+def fmt_dec_exact(val: Fraction, decimals: int = 4) -> str:
+    """Format exact Fraction as a half-up decimal string using pure integer arithmetic (zero floats)."""
+    require_strict_frac(val, "val")
+    require_strict_int(decimals, "decimals")
+    require_ok(decimals >= 0, "ERR_NEG_DECIMALS", "decimals must be >= 0")
+    scale = exact_pow_int(10, decimals)
+    scaled_num = val.numerator * scale
+    den = val.denominator
+    neg = scaled_num < 0
+    abs_num = -scaled_num if neg else scaled_num
+    rounded = (2 * abs_num + den) // (2 * den)
+    whole = rounded // scale
+    frac_part = rounded % scale
+    sign = "-" if neg and rounded != 0 else ""
+    if decimals == 0:
+        return f"{sign}{whole}"
+    return f"{sign}{whole}.{frac_part:0{decimals}d}"
 
 
 def fmt_pct_exact(val: Fraction, decimals: int = 4) -> str:
@@ -84,19 +144,7 @@ def fmt_pct_exact(val: Fraction, decimals: int = 4) -> str:
     require_strict_frac(val, "val")
     require_strict_int(decimals, "decimals")
     require_ok(decimals >= 0, "ERR_NEG_DECIMALS", "decimals must be >= 0")
-    scale = 10**decimals
-    scaled_num = val.numerator * 100 * scale
-    den = val.denominator
-    neg = scaled_num < 0
-    abs_num = -scaled_num if neg else scaled_num
-    # Round half-up strictly in exact integers
-    rounded = (2 * abs_num + den) // (2 * den)
-    whole = rounded // scale
-    frac_part = rounded % scale
-    sign = "-" if neg and rounded != 0 else ""
-    if decimals == 0:
-        return f"{sign}{whole}%"
-    return f"{sign}{whole}.{frac_part:0{decimals}d}%"
+    return f"{fmt_dec_exact(val * 100, decimals)}%"
 
 
 # ---------------------------------------------------------------------------
@@ -270,8 +318,8 @@ def verify_hill_non_avalanche_criterion(
     require_strict_frac(kappa, "kappa")
     require_strict_frac(beta_nl, "beta_nl")
     require_ok(d_eff > Fraction(0, 1) and kappa > Fraction(0, 1) and beta_nl > Fraction(0, 1), "ERR_NONPOS_PARAM", "params must be > 0")
-    lhs = Fraction(h_order**h_order, 1) * ((d_eff * kappa) ** h_order)
-    rhs = Fraction((h_order - 1) ** (h_order - 1), 1) * (beta_nl**h_order)
+    lhs = Fraction(exact_pow_int(h_order, h_order), 1) * exact_pow_frac(d_eff * kappa, h_order)
+    rhs = Fraction(exact_pow_int(h_order - 1, h_order - 1), 1) * exact_pow_frac(beta_nl, h_order)
     require_ok(lhs > rhs, "ERR_HILL_AVALANCHE_RISK", f"h={h_order}: lhs={fmt_q(lhs)} <= rhs={fmt_q(rhs)}")
     return {"h_order": h_order, "lhs_gt_rhs": True, "margin_ratio_q": fmt_q(frac_div(lhs, rhs))}
 
@@ -286,7 +334,8 @@ def simulate_optifab_ring_exact_q(
     ks_den: int,
     dynamic_detune: bool,
     min_gain_floor: Fraction = Fraction(9, 10),
-    max_avalanche_mean: Fraction = Fraction(4, 10),
+    max_avalanche_mean_t80: Fraction = Fraction(1, 1_000_000_000),
+    exact_zero_horizon: int = 100,
 ) -> dict[str, Any]:
     """Exact Q=10^12 integer simulation of L=16 coupled microring lattice (zero floats)."""
     for nm, val in (
@@ -297,32 +346,37 @@ def simulate_optifab_ring_exact_q(
         ("i_max_den", i_max_den),
         ("ks_num", ks_num),
         ("ks_den", ks_den),
+        ("exact_zero_horizon", exact_zero_horizon),
     ):
         require_strict_int(val, nm)
+    require_strict_frac(min_gain_floor, "min_gain_floor")
+    require_strict_frac(max_avalanche_mean_t80, "max_avalanche_mean_t80")
     require_ok(h_gain >= 2 and h_ctrl >= 2, "ERR_BAD_HILL_ORDER", "Hill orders must be >= 2")
     require_ok(i_max_den > 0 and ks_den > 0 and ks_num > 0, "ERR_BAD_RING_PARAM", "denominators and K_S must be > 0")
+    require_ok(max_avalanche_mean_t80 > Fraction(0, 1), "ERR_NONPOS_AVALANCHE_CAP", "max_avalanche_mean_t80 must be > 0")
+    require_ok(exact_zero_horizon >= 80, "ERR_BAD_HORIZON", "exact_zero_horizon must be >= 80")
     require_ok(type(dynamic_detune) is bool, "ERR_BAD_BOOL", "dynamic_detune must be bool")
 
     q_scale = FIXED_Q_PHOTONIC
     n_rings = 16
     ka_q = (13 * q_scale) // 20
     ks_q = (ks_num * q_scale) // ks_den
-    ksh = ks_q**h_ctrl
-    raw_kph = ka_q**h_gain
+    ksh = exact_pow_int(ks_q, h_ctrl)
+    raw_kph = exact_pow_int(ka_q, h_gain)
     static_kap_q = ka_q + (ka_q * i_max_num) // i_max_den
-    static_kph = static_kap_q**h_gain
+    static_kph = exact_pow_int(static_kap_q, h_gain)
 
     def step_lattice(p_vec: list[int], active: bool) -> list[int]:
         nxt = [0] * n_rings
         for j in range(n_rings):
             neigh = p_vec[(j - 1) % n_rings] + p_vec[(j + 1) % n_rings]
             le = (17 * p_vec[j] + 4 * neigh) // 25
-            leh_g = le**h_gain
+            leh_g = exact_pow_int(le, h_gain)
             if active:
-                leh_c = le**h_ctrl
+                leh_c = exact_pow_int(le, h_ctrl)
                 if dynamic_detune:
                     kap_q = ka_q + (ka_q * i_max_num * leh_c) // (i_max_den * (ksh + leh_c))
-                    kph_loc = kap_q**h_gain
+                    kph_loc = exact_pow_int(kap_q, h_gain)
                 else:
                     kph_loc = static_kph
                 sink_loss = (k_qq_num * le * leh_c) // (100 * (ksh + leh_c))
@@ -346,29 +400,44 @@ def simulate_optifab_ring_exact_q(
             out_energy += p_vec[4]
         return out_energy, sum(p_vec) // n_rings
 
-    # 2. Avalanche stress (80 steps from defect spike p[0]=1.30, p[1]=1.05, rest=0.01)
-    def run_avalanche(active: bool) -> int:
+    # 2. Avalanche stress (from defect spike p[0]=1.30, p[1]=1.05, rest=0.01):
+    # record t=80 readout AND verify exact integer extinction (sum == 0) by exact_zero_horizon (t=100).
+    def run_avalanche(active: bool) -> tuple[int, int, int]:
         p_vec = [q_scale // 100] * n_rings
         p_vec[0] = (130 * q_scale) // 100
         p_vec[1] = (105 * q_scale) // 100
-        for _ in range(80):
+        mean_t80 = -1
+        zero_step = -1
+        for step_idx in range(1, exact_zero_horizon + 1):
             p_vec = step_lattice(p_vec, active)
-        return sum(p_vec) // n_rings
+            if step_idx == 80:
+                mean_t80 = sum(p_vec) // n_rings
+            if zero_step == -1 and sum(p_vec) == 0:
+                zero_step = step_idx
+        mean_final = sum(p_vec) // n_rings
+        return mean_t80, mean_final, zero_step
 
     raw_sm, raw_fin = run_small_signal(False)
     require_ok(Fraction(raw_fin, q_scale) < Fraction(1, 20), "ERR_SMALL_SIGNAL_AVALANCHED", "raw small signal avalanched")
     ctrl_sm, _ = run_small_signal(True)
-    ctrl_av = run_avalanche(True)
-    raw_av = run_avalanche(False)
+    ctrl_av_t80, ctrl_av_final, ctrl_zero_step = run_avalanche(True)
+    raw_av_t80, _, _ = run_avalanche(False)
 
     gain_pres = Fraction(ctrl_sm, raw_sm)
-    av_mean = Fraction(ctrl_av, q_scale)
-    raw_av_mean = Fraction(raw_av, q_scale)
+    av_mean_t80 = Fraction(ctrl_av_t80, q_scale)
+    av_mean_final = Fraction(ctrl_av_final, q_scale)
+    raw_av_mean = Fraction(raw_av_t80, q_scale)
+    raw_av_rounded = round_half_up_q(raw_av_mean, 4)
 
     require_ok(
-        av_mean < max_avalanche_mean,
+        av_mean_t80 < max_avalanche_mean_t80 and round_half_up_q(av_mean_t80, 8) == Fraction(0, 1),
         "ERR_KERR_AVALANCHE_UNCONTAINED",
-        f"h_gain={h_gain}, h_ctrl={h_ctrl}: avalanche mean={fmt_pct_exact(av_mean)} >= cap",
+        f"h_gain={h_gain}, h_ctrl={h_ctrl}: t=80 avalanche mean={fmt_dec_exact(av_mean_t80, 8)} >= cap",
+    )
+    require_ok(
+        ctrl_av_final == 0 and av_mean_final == Fraction(0, 1) and ctrl_zero_step != -1,
+        "ERR_KERR_AVALANCHE_UNCONTAINED",
+        f"h_gain={h_gain}, h_ctrl={h_ctrl}: failed exact 0/1 extinction by t={exact_zero_horizon}",
     )
     require_ok(
         gain_pres >= min_gain_floor,
@@ -379,9 +448,14 @@ def simulate_optifab_ring_exact_q(
         "h_gain": h_gain,
         "h_ctrl": h_ctrl,
         "dynamic_detune": dynamic_detune,
-        "gain_preservation_pct": fmt_pct_exact(gain_pres),
-        "raw_avalanche_mean_q": fmt_q(Fraction(raw_av // (q_scale // 10000), 10000)),
-        "ctrl_avalanche_mean_q": fmt_q(av_mean),
+        "gain_preservation_pct": fmt_pct_exact(gain_pres, 4),
+        "raw_avalanche_mean_q": fmt_q(raw_av_rounded),
+        "raw_avalanche_mean_dec": fmt_dec_exact(raw_av_mean, 4),
+        "raw_avalanche_mean_exact_q": fmt_q(raw_av_mean),
+        "ctrl_avalanche_mean_t80_q": fmt_q(av_mean_t80),
+        "ctrl_avalanche_mean_t80_dec8": fmt_dec_exact(av_mean_t80, 8),
+        "ctrl_avalanche_mean_t100_q": fmt_q(av_mean_final),
+        "ctrl_exact_zero_step": ctrl_zero_step,
     }
 
 
@@ -398,34 +472,80 @@ def check_kerr_h2_vs_h4() -> dict[str, Any]:
     require_ok(g2_at_low > delta, "ERR_G2_LOWER_BRANCH", "expected g2(1/10) > 6/25")
 
     e_mid = Fraction(7, 20)
-    g4_at_mid = frac_div(beta * (e_mid**3), (k_a**4) + (e_mid**4))
+    g4_at_mid = frac_div(beta * exact_pow_frac(e_mid, 3), exact_pow_frac(k_a, 4) + exact_pow_frac(e_mid, 4))
     require_ok(g4_at_mid < delta, "ERR_G4_SUBTHRESHOLD", "expected g4(7/20) < 6/25")
 
-    # Exact cleared-integer Holder/AM-GM non-avalanche criteria at D_eff = delta + k_qq_eff
+    # Exact cleared-integer Holder/AM-GM non-avalanche criteria across h=2,3,4,6 at D_eff = delta + k_qq_eff
     d_eff = Fraction(6, 25) + Fraction(21, 50)
     crit_h2 = verify_hill_non_avalanche_criterion(2, d_eff, kap_qsi, beta)
+    crit_h3 = verify_hill_non_avalanche_criterion(3, d_eff, kap_qsi, beta)
     crit_h4 = verify_hill_non_avalanche_criterion(4, d_eff, kap_qsi, beta)
+    crit_h6 = verify_hill_non_avalanche_criterion(6, d_eff, kap_qsi, beta)
 
-    # Verify both h=4 architectures clear >= 90% gain with 0% avalanche (while h=2 fails in R5 controls!)
-    cascaded_h4 = simulate_optifab_ring_exact_q(4, 4, 42, 5, 4, 7, 20, dynamic_detune=False)
-    dynamic_h4 = simulate_optifab_ring_exact_q(2, 4, 42, 5, 4, 3, 20, dynamic_detune=True)
-
-    # Also measure exact h=2 baseline gain (with floor=0) to record the 71.7856% witness
-    baseline_h2 = simulate_optifab_ring_exact_q(
+    # Architecture A: Cascaded CROW sweep (h=2 baseline kill, h=3, h=4, h=6) + §2.2 sink-only ablation
+    cascaded_h2 = simulate_optifab_ring_exact_q(
         2, 2, 42, 5, 4, 7, 20, dynamic_detune=False, min_gain_floor=Fraction(0, 1)
     )
-    require_ok(baseline_h2["gain_preservation_pct"] == "71.7856%", "ERR_H2_BASELINE_DRIFT", str(baseline_h2))
-    require_ok(cascaded_h4["gain_preservation_pct"] == "99.9528%", "ERR_H4_CASCADED_DRIFT", str(cascaded_h4))
-    require_ok(dynamic_h4["gain_preservation_pct"] == "98.8700%", "ERR_H4_DYNAMIC_DRIFT", str(dynamic_h4))
+    cascaded_h3 = simulate_optifab_ring_exact_q(3, 3, 42, 5, 4, 7, 20, dynamic_detune=False)
+    cascaded_h4 = simulate_optifab_ring_exact_q(4, 4, 42, 5, 4, 7, 20, dynamic_detune=False)
+    cascaded_h6 = simulate_optifab_ring_exact_q(6, 6, 42, 5, 4, 7, 20, dynamic_detune=False)
+    sink_only_ablation = simulate_optifab_ring_exact_q(
+        2, 4, 42, 5, 4, 7, 20, dynamic_detune=False, min_gain_floor=Fraction(0, 1)
+    )
+
+    # Architecture B: Unmodified chi^(3) (h_gain=2) + dynamic intensity-gated limiter (h_ctrl=2 kill, h_ctrl=4, h_ctrl=6)
+    dynamic_h2 = simulate_optifab_ring_exact_q(
+        2, 2, 42, 5, 4, 3, 20, dynamic_detune=True, min_gain_floor=Fraction(0, 1)
+    )
+    dynamic_h4 = simulate_optifab_ring_exact_q(2, 4, 42, 5, 4, 3, 20, dynamic_detune=True)
+    dynamic_h6 = simulate_optifab_ring_exact_q(2, 6, 42, 5, 4, 3, 20, dynamic_detune=True)
+
+    # Exact assertions matching every row of specs/03 (§2.2, Architecture A, Architecture B)
+    expected_cascaded = (
+        ("h2_static", cascaded_h2, "71.7856%", "4.2762", "21381/5000"),
+        ("h3_cascaded", cascaded_h3, "99.0351%", "4.3606", "21803/5000"),
+        ("h4_cascaded", cascaded_h4, "99.9528%", "4.3729", "43729/10000"),
+        ("h6_cascaded", cascaded_h6, "99.9998%", "4.3750", "35/8"),
+    )
+    for label, rec, exp_gain, exp_raw_dec, exp_raw_q in expected_cascaded:
+        require_ok(rec["gain_preservation_pct"] == exp_gain, f"ERR_{label.upper()}_GAIN_DRIFT", str(rec))
+        require_ok(rec["raw_avalanche_mean_dec"] == exp_raw_dec, f"ERR_{label.upper()}_RAW_DEC_DRIFT", str(rec))
+        require_ok(rec["raw_avalanche_mean_q"] == exp_raw_q, f"ERR_{label.upper()}_RAW_Q_DRIFT", str(rec))
+        require_ok(rec["ctrl_avalanche_mean_t80_dec8"] == "0.00000000", f"ERR_{label.upper()}_AV_T80_DEC", str(rec))
+        require_ok(rec["ctrl_avalanche_mean_t100_q"] == "0/1", f"ERR_{label.upper()}_AV_T100_NONZERO", str(rec))
+
+    require_ok(sink_only_ablation["gain_preservation_pct"] == "72.4801%", "ERR_SINK_ONLY_DRIFT", str(sink_only_ablation))
+    require_ok(sink_only_ablation["ctrl_avalanche_mean_t80_dec8"] == "0.00000000", "ERR_SINK_ONLY_AV_DEC", str(sink_only_ablation))
+    require_ok(sink_only_ablation["ctrl_avalanche_mean_t100_q"] == "0/1", "ERR_SINK_ONLY_AV_T100", str(sink_only_ablation))
+
+    expected_dynamic = (
+        ("h2_dynamic", dynamic_h2, "88.0173%"),
+        ("h4_dynamic", dynamic_h4, "98.8700%"),
+        ("h6_dynamic", dynamic_h6, "99.9043%"),
+    )
+    for label, rec, exp_gain in expected_dynamic:
+        require_ok(rec["gain_preservation_pct"] == exp_gain, f"ERR_{label.upper()}_GAIN_DRIFT", str(rec))
+        require_ok(rec["ctrl_avalanche_mean_t80_dec8"] == "0.00000000", f"ERR_{label.upper()}_AV_T80_DEC", str(rec))
+        require_ok(rec["ctrl_avalanche_mean_t100_q"] == "0/1", f"ERR_{label.upper()}_AV_T100_NONZERO", str(rec))
 
     return {
         "g2_at_1_10_q": fmt_q(g2_at_low),
         "g4_at_7_20_lt_delta": True,
-        "holder_h2_pass": crit_h2["lhs_gt_rhs"],
-        "holder_h4_pass": crit_h4["lhs_gt_rhs"],
-        "h2_static_gain_pct": baseline_h2["gain_preservation_pct"],
-        "h4_cascaded_gain_pct": cascaded_h4["gain_preservation_pct"],
-        "h2_cav_h4_limiter_gain_pct": dynamic_h4["gain_preservation_pct"],
+        "holder_criteria_pass": {
+            "h2": crit_h2["lhs_gt_rhs"],
+            "h3": crit_h3["lhs_gt_rhs"],
+            "h4": crit_h4["lhs_gt_rhs"],
+            "h6": crit_h6["lhs_gt_rhs"],
+        },
+        "cascaded_h2_static": cascaded_h2,
+        "cascaded_h3": cascaded_h3,
+        "cascaded_h4": cascaded_h4,
+        "cascaded_h6": cascaded_h6,
+        "sink_only_h2_gain_h4_sink": sink_only_ablation,
+        "dynamic_h2_cav_h2_limiter": dynamic_h2,
+        "dynamic_h2_cav_h4_limiter": dynamic_h4,
+        "dynamic_h2_cav_h6_limiter": dynamic_h6,
+        "all_8_rows_exact_zero_avalanche": True,
         "pass": True,
     }
 
@@ -606,9 +726,19 @@ def check_causal_endocrine_and_wiring() -> dict[str, Any]:
     d3_val = quad_poly(13) - 3 * quad_poly(12) + 3 * quad_poly(11) - quad_poly(10)
     require_ok(d3_val == Fraction(0, 1), "ERR_D3_NONZERO", fmt_q(d3_val))
 
-    # Exact DI-2 post-quench attenuation ratio delta/(delta + k_qq) = 400/2000 = 1/5
+    # Exact DI-2 post-quench attenuation ratio delta/(delta + k_qq) = 400/2000 = 1/5:
+    # token-1 step |D^3| = 1 -> 1/5 = 0.20, peak step-transient |D^3| = |-2| = 2 -> 2/5 = 0.40 < 9/20 = 0.45
     di2_atten = Fraction(400, 2000)
     require_ok(di2_atten == Fraction(1, 5), "ERR_DI2_ATTEN", fmt_q(di2_atten))
+    di2_tok1 = Fraction(1, 1) * di2_atten
+    di2_peak = Fraction(2, 1) * di2_atten
+    require_ok(di2_tok1 == Fraction(1, 5) and di2_peak == Fraction(2, 5), "ERR_DI2_STEP_TRANSIENT", fmt_q(di2_peak))
+    require_ok(di2_peak < Fraction(9, 20), "ERR_DI2_THRESHOLD_ORDER", fmt_q(di2_peak))
+
+    # Exact unrounded council recall gain: (823 - 35) / 1200 = 788 / 1200 = 197 / 300 -> +65.67 pp
+    council_gain = Fraction(823 - 35, 1200)
+    require_ok(council_gain == Fraction(197, 300), "ERR_COUNCIL_GAIN_Q", fmt_q(council_gain))
+    require_ok(fmt_pct_exact(council_gain, 2) == "65.67%", "ERR_COUNCIL_GAIN_PCT", fmt_pct_exact(council_gain, 2))
 
     wiring_ok = verify_orthtriad_wiring(Fraction(0, 1), "pre_quench_exogenous")
     antisel = verify_antiselection_fitness_oracle(
@@ -629,6 +759,10 @@ def check_causal_endocrine_and_wiring() -> dict[str, Any]:
         "pcie_11mib_gen4x16_ms_q": fmt_q(t_11_x16),
         "d3_quad_residual_q": fmt_q(d3_val),
         "di2_post_quench_atten_q": fmt_q(di2_atten),
+        "di2_tok1_q": fmt_q(di2_tok1),
+        "di2_peak_transient_q": fmt_q(di2_peak),
+        "council_p0_recall_gain_q": fmt_q(council_gain),
+        "council_p0_recall_gain_pct": fmt_pct_exact(council_gain, 2),
         "wiring": wiring_ok,
         "antiselection": antisel,
         "pass": True,
@@ -636,7 +770,7 @@ def check_causal_endocrine_and_wiring() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# 6. Domain-Valid Negative Controls (13 Controls Hitting Named Semantic Codes)
+# 6. Domain-Valid Negative Controls (21 Controls Hitting Named Semantic Codes)
 # ---------------------------------------------------------------------------
 
 
@@ -737,13 +871,158 @@ def run_negative_controls() -> list[dict[str, Any]]:
             "ERR_DI1_QSI_LOOP_BLEED",
             lambda: verify_orthtriad_wiring(Fraction(1, 10), "pre_quench_exogenous"),
         ),
+        expect_error(
+            "R5_14_DETREDUCE_PACK_POS_BOUNDARY",
+            "ERR_DETREDUCE_127B_OVERFLOW",
+            lambda: detreduce_127b_pack_limbs(1 << 126),
+        ),
+        expect_error(
+            "R5_15_DETREDUCE_PACK_NEG_BOUNDARY",
+            "ERR_DETREDUCE_127B_OVERFLOW",
+            lambda: detreduce_127b_pack_limbs(-(1 << 126) - 1),
+        ),
+        expect_error(
+            "R5_16_DI2_POST_QUENCH_TAP",
+            "ERR_DI2_POST_QUENCH_BLINDNESS",
+            lambda: verify_orthtriad_wiring(Fraction(0, 1), "post_quench_downstream"),
+        ),
+        expect_error(
+            "R5_17_EXACT_POW_NEG_EXPONENT",
+            "ERR_NEG_EXPONENT",
+            lambda: exact_pow_frac(Fraction(2, 1), -1),
+        ),
+        expect_error(
+            "R5_18_AST_REJECTS_NEG_POW",
+            "ERR_AST_POW_FOUND",
+            lambda: audit_source_ast("x = 2 *" + "* -1", "<probe_pow>"),
+        ),
+        expect_error(
+            "R5_19_AST_REJECTS_ATTR_FLOAT",
+            "ERR_FORBIDDEN_ATTR",
+            lambda: audit_source_ast("x = b." + "fl" + "oat(1)", "<probe_attr_float>"),
+        ),
+        expect_error(
+            "R5_20_AST_REJECTS_POW_CALL",
+            "ERR_FORBIDDEN_CALL",
+            lambda: audit_source_ast("x = p" + "ow(2, -1)", "<probe_pow_call>"),
+        ),
+        expect_error(
+            "R5_21_AST_REJECTS_FLOAT_FMT",
+            "ERR_FLOAT_FORMAT_SPEC",
+            lambda: audit_source_ast('x = f"{1:.' + '4f}"', "<probe_float_fmt>"),
+        ),
     ]
     return controls
 
 
 # ---------------------------------------------------------------------------
-# 7. Self-AST Exact-Q & Hygiene Audit (Zero Floats, Zero ast.Div, Zero Asserts)
+# 7. Hardened Self-AST Exact-Q & Hygiene Audit (Zero Floats/Div/Pow/Asserts)
 # ---------------------------------------------------------------------------
+
+
+def audit_source_ast(src: str, filename: str) -> dict[str, Any]:
+    tree = ast.parse(src, filename=filename)
+
+    allowed_imports = frozenset(
+        ("__future__", "ast", "hashlib", "json", "sys", "fractions", "pathlib", "typing")
+    )
+    forbidden_calls = frozenset(
+        (
+            "fl" + "oat",
+            "com" + "plex",
+            "p" + "ow",
+            "ro" + "und",
+            "div" + "mod",
+            "ev" + "al",
+            "ex" + "ec",
+            "com" + "pile",
+            "__" + "import__",
+            "get" + "attr",
+            "set" + "attr",
+            "del" + "attr",
+            "glo" + "bals",
+            "lo" + "cals",
+            "va" + "rs",
+            "break" + "point",
+            "op" + "en",
+        )
+    )
+    forbidden_attrs = frozenset(
+        (
+            "fl" + "oat",
+            "com" + "plex",
+            "p" + "ow",
+            "ro" + "und",
+            "true" + "div",
+            "itrue" + "div",
+            "from_" + "float",
+            "from_" + "decimal",
+            "for" + "mat",
+            "format_" + "map",
+            "__" + "truediv__",
+            "__" + "rtruediv__",
+            "__" + "itruediv__",
+            "__" + "float__",
+            "__" + "pow__",
+            "__" + "rpow__",
+            "__" + "ipow__",
+            "__" + "import__",
+            "__" + "builtins__",
+            "__" + "globals__",
+            "__" + "subclasses__",
+            "__" + "getattribute__",
+            "__" + "dict__",
+            "__" + "class__",
+            "__" + "bases__",
+            "__" + "mro__",
+            "__" + "new__",
+            "__" + "reduce__",
+        )
+    )
+    float_fmt_codes = frozenset(("f", "F", "e", "E", "g", "G", "%"))
+
+    for node in ast.walk(tree):
+        require_ok(not isinstance(node, ast.Assert), "ERR_BARE_ASSERT_FOUND", "bare assert forbidden")
+        require_ok(not isinstance(node, ast.Div), "ERR_AST_DIV_FOUND", "float division '/' forbidden")
+        require_ok(not isinstance(node, ast.Pow), "ERR_AST_POW_FOUND", "power operator '**' forbidden")
+        if isinstance(node, ast.AugAssign):
+            require_ok(not isinstance(node.op, ast.Div), "ERR_AST_AUGDIV_FOUND", "'/=' forbidden")
+            require_ok(not isinstance(node.op, ast.Pow), "ERR_AST_AUGPOW_FOUND", "'**=' forbidden")
+        if isinstance(node, ast.Constant):
+            require_ok(
+                type(node.value).__name__ not in ("fl" + "oat", "com" + "plex"),
+                "ERR_FLOAT_LITERAL",
+                "float/complex literal forbidden",
+            )
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".", 1)[0]
+                require_ok(root in allowed_imports, "ERR_FORBIDDEN_IMPORT", f"import {root}")
+        if isinstance(node, ast.ImportFrom) and node.module is not None:
+            root = node.module.split(".", 1)[0]
+            require_ok(root in allowed_imports, "ERR_FORBIDDEN_IMPORT", f"from {root}")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            require_ok(node.func.id not in forbidden_calls, "ERR_FORBIDDEN_CALL", node.func.id)
+        if isinstance(node, ast.Attribute):
+            require_ok(node.attr not in forbidden_attrs, "ERR_FORBIDDEN_ATTR", node.attr)
+        if isinstance(node, ast.FormattedValue) and node.format_spec is not None:
+            for spec_node in ast.walk(node.format_spec):
+                if isinstance(spec_node, ast.Constant) and type(spec_node.value) is str:
+                    for ch in spec_node.value:
+                        require_ok(ch not in float_fmt_codes, "ERR_FLOAT_FORMAT_SPEC", spec_node.value)
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+            if isinstance(node.left, ast.Constant) and type(node.left.value) is str:
+                raise SpecVerificationError("ERR_PERCENT_FORMAT_FORBIDDEN", "str % formatting forbidden")
+
+    return {
+        "bare_asserts": 0,
+        "ast_div_nodes": 0,
+        "ast_pow_nodes": 0,
+        "float_literals": 0,
+        "float_format_specs": 0,
+        "crlf_bytes": 0,
+        "pass": True,
+    }
 
 
 def audit_self_ast() -> dict[str, Any]:
@@ -751,33 +1030,7 @@ def audit_self_ast() -> dict[str, Any]:
     raw = src_path.read_bytes()
     require_ok(b"\r" not in raw, "ERR_CRLF_DETECTED", "CRLF line endings forbidden")
     src = raw.decode("utf-8")
-    tree = ast.parse(src, filename=src_path.name)
-
-    forbidden_imports = frozenset(("math", "cmath", "random", "numpy", "scipy", "torch", "decimal"))
-    for node in ast.walk(tree):
-        require_ok(not isinstance(node, ast.Assert), "ERR_BARE_ASSERT_FOUND", "bare assert forbidden")
-        require_ok(not isinstance(node, ast.Div), "ERR_AST_DIV_FOUND", "float division '/' forbidden")
-        if isinstance(node, ast.AugAssign):
-            require_ok(not isinstance(node.op, ast.Div), "ERR_AST_AUGDIV_FOUND", "'/=' forbidden")
-        if isinstance(node, ast.Constant):
-            require_ok(type(node.value) is not float and type(node.value) is not complex, "ERR_FLOAT_LITERAL", "float/complex literal forbidden")
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                root = alias.name.split(".", 1)[0]
-                require_ok(root not in forbidden_imports, "ERR_FORBIDDEN_IMPORT", f"import {root}")
-        if isinstance(node, ast.ImportFrom) and node.module is not None:
-            root = node.module.split(".", 1)[0]
-            require_ok(root not in forbidden_imports, "ERR_FORBIDDEN_IMPORT", f"from {root}")
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            require_ok(node.func.id not in ("float", "complex", "eval", "exec", "compile"), "ERR_FORBIDDEN_CALL", node.func.id)
-
-    return {
-        "bare_asserts": 0,
-        "ast_div_nodes": 0,
-        "float_literals": 0,
-        "crlf_bytes": 0,
-        "pass": True,
-    }
+    return audit_source_ast(src, src_path.name)
 
 
 def main() -> int:

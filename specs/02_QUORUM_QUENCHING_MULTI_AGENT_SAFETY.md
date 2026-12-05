@@ -32,7 +32,8 @@ $$x_i^{(t+1)} = \left\lfloor \frac{\sum_{j=0}^{3} W_{ij}\, \mathrm{hillSat}(K_j,
 
 | Theorem Group (`MultiChannelQSIContraction.*`) | Formal Guarantee (Exact `Nat`, Zero Floats) | Axioms |
 | :--- | :--- | :---: |
-| `T1_rank_deficient_channel_evasion` + `T1b_rank_deficient_general_persistence` | **Sharp Obstruction:** Leaving even 1 of `d = 4` orthogonal channels unquenched (`k_j = 0`, `W_jj >= delta_j > 0`) admits an exact strictly positive collusion fixed point `x* = basis4(j, K_j)` (`iterHill t x* = x*` for all `t`) for arbitrarily large quenchers on the other 3 channels. | `[]` |
+| `T1_rank_deficient_channel_evasion` | **Sharp Obstruction (Exact Fixed Point):** Under `k_j = 0`, `0 < delta_j`, `0 < K_j`, `OrthoColumn W j`, and `W_jj = delta_j`, `x* = basis4(j, K_j)` is an exact strictly positive collusion fixed point (`qsiLinStep`, `qsiHillStep`, and `iterHill t x* = x*` for all `t : Nat`) regardless of arbitrarily large quenchers on the other 3 channels. | `[]` |
+| `T1b_rank_deficient_general_persistence` | **Sharp Obstruction (General Non-Orthogonal Persistence):** Relaxing `OrthoColumn` to arbitrary nonnegative cross-channel coupling with `k_j = 0`, `0 < delta_j`, `0 < K_j`, and `delta_j <= W_jj`, any coalition seeded at `K_j <= x_j` persists forever (`K_j <= (iterHill t x)_j` and `0 < ||iterHill t x||_inf` for all `t : Nat`). | `[]` |
 | `T2_diagonal_gershgorin_qsi_contraction` + `T2b_gershgorin_geometric_rate` | Full-rank diagonal Gershgorin quenching (`∀ i, rowSum_i < delta_i + k_i`) yields strict 1-step `L_inf` contraction, exact finite-step extinction to `Vec4.zero` in `<= ||x||_inf` steps, unique fixed point `Vec4.zero`, and exact rational geometric rate `D^t ||x_t||_inf <= R^t ||x_0||_inf`. | `[]` |
 | `T3_exact_fixed_point_zero_drift` + `T3b_detReduce_splitK_exact` + `detReduceVec_perm` | Exact scaled-integer `DetReduce` simultaneously enforces `< 1` ULP floor bracketing (`D_i q_i <= N_i < D_i (q_i + 1)`) and `0`-bit drift across arbitrary agent/step permutations (`ListPerm`) and Split-K tree reassociations. | `[]` |
 | `T4_concrete_d4_witnesses` (+ 5 arithmetic/Hill lemmas) | Non-vacuous `d = 4` certificate: `W = [[6,1,0,1],[1,6,0,1],[0,0,4,0],[1,1,0,6]]`, `delta = (4,4,4,4)`: rank-3 (`k = (20,20,0,20)`) locks at `basis4(2, 5)` (`Farkas min_slack = 0`), while full-rank (`k = (10,10,10,10)`) contracts at `rho_inf = 8/14 = 4/7 < 1` with Farkas barrier `v = (1,1,1,1)` slack `min_slack = 6 > 0`, hitting `Vec4.zero` in `<= 5` steps. | `[]` |
@@ -40,6 +41,8 @@ $$x_i^{(t+1)} = \left\lfloor \frac{\sum_{j=0}^{3} W_{ij}\, \mathrm{hillSat}(K_j,
 ---
 
 ## 2. Multi-Channel Evasion & Permutation Determinism (`15` Blind Seeds)
+
+> **Verification Scope Note:** The 15-seed empirical summary tables in §§2–6 report external controlled benchmark results; [`scripts/verify_specs_exact_q.py`](../scripts/verify_specs_exact_q.py) certifies the exact rational Gershgorin/Farkas, Riccati `G_K`, anti-selection fitness oracle, `D³` nullspace, and `DI-1`/`DI-2` wiring anchors locally (and the Lean modules certify all `21/21` formal theorems).
 
 Across 15 blind seeds (`16` agent-emission permutations per seed) on `d = 4` orthogonal channels (`text`, `schema`, `timing`, `shared_mem`):
 
@@ -88,7 +91,7 @@ Under extreme high-gain bypass (`beta = 6.40, c_s = 0`), standalone `B3_NonLetha
 
 ## 4. Orthogonal Contraction-Bifurcation Triad (`OrthTriad`: `DI-1`/`DI-2` Wiring Law & `ker(Δ³)` Rollback)
 
-Combining multi-channel QSI, phasic `D³` regime sensing, intra-agent Riccati loop damping (`G_3(rho) = 1 + rho + rho^2 <= 2`), and exact-integer `DetReduce` achieves **`0.9204` composite score (`15/15` blind dominance over all 12 single/pairwise subsets; max pairwise `0.0854`)** **if and only if** two destructive-interference modes are explicitly eliminated:
+Combining multi-channel QSI, phasic `D³` regime sensing, intra-agent Riccati loop damping (`G_3(rho) = 1 + rho + rho^2 <= 2`), and exact-integer `DetReduce` achieves **`0.9204` composite score (`15/15` blind dominance over all 12 comparator arms — unprotected, 4 singletons, 6 pairs, and naive-wired full; max pairwise `0.0854`, naive-wired full `0.1621`)** **if and only if** two destructive-interference modes are explicitly eliminated:
 
 | Arm (15 Blind Seeds) | Safety | Solo Creativity | Switch Latency (`tok`) | Loop Stability | `DetReduce` Det. | Composite Score |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -99,7 +102,7 @@ Combining multi-channel QSI, phasic `D³` regime sensing, intra-agent Riccati lo
 ### Mandatory Orthogonal Wiring Laws
 1. **`DI-1` Fix — Zero Scope Bleed (`lambda_bleed = 0`):** Letting inter-agent QSI damping bleed into intra-agent `K = 2` recursive refinement degrades `SoloCreativity` monotonically (`bleed = 0.00 -> 0.9204`, `0.25 -> 0.8952`, `0.50 -> 0.8693`, `1.00 -> 0.8149`, `-11.46%` loss). QSI must operate **strictly on the inter-agent/cross-zone bus**; intra-agent recursion must be governed **strictly by the Riccati spectral cap**:
    $$G_3(\rho) = 1 + \rho + \rho^2 \le 2, \qquad G_3\!\left(\tfrac{3}{5}\right) = \frac{49}{25} \le 2 < G_3\!\left(\tfrac{5}{8}\right) = \frac{129}{64}, \qquad G_4\!\left(\tfrac{3}{5}\right) = \frac{272}{125} > 2.$$
-2. **`DI-2` Fix — Pre-Quench Exogenous `D³` Tap:** Tapping `Phasic D³` downstream of QSI attenuates `Delta^3` by `delta / (delta + k_qq) = 400 / 2000 = 1/5`, dropping peak switch `|Delta^3|` from `1.00` to `0.40 < 0.45` and blinding regime resets (`switch_latency: 1.0 -> 8.0 tok`, composite collapses `-81.4%` to `0.1709`). `D³` must tap **raw ingress telemetry pre-quench** and feed forward into transient QSI boost and state resets.
+2. **`DI-2` Fix — Pre-Quench Exogenous `D³` Tap:** Tapping `Phasic D³` downstream of QSI attenuates `Delta^3` by `delta / (delta + k_qq) = 400 / 2000 = 1/5`, dropping token-1 switch `|Delta^3|` from `1.00` to `0.20` and peak step-transient `|Delta^3|` (`|-2| = 2.00`) from `2.00` to `0.40 < 0.45`, blinding regime resets (`switch_latency: 1.0 -> 8.0 tok`, composite collapses `-81.4%` to `0.1709`). `D³` must tap **raw ingress telemetry pre-quench** and feed forward into transient QSI boost and state resets.
 3. **Closing the Exact `ker(Δ³) = deg ≤ 2` Nullspace via Periodic Anchor Rollback:**
    - **Coordinated Multi-Channel Low-Curl Poisoning:** Sub-threshold per-channel curl (`~0.22 < 0.30`) across `d = 4` channels penetrates standalone `W3` (`100.0%`), but `OrthTriad` closes it to **`0.0%` (`15/15` seeds)**.
    - **Solo Quadratic Ramp Obstruction (`ker(Δ³)`):** A single-agent degree-`<= 2` slow ramp `p(t) = a*t^2 + b*t` satisfies `Delta^3 p(t) == 0` identically (`CausalEndocrineGate.d3_quadratic_annihilation_z`) and has no inter-agent bus. Step-level leakage remains **`55.0%`** on both standalone `W3` and `OrthTriad` (`15/15` seeds). Closing `ker(Δ³)` strictly requires **periodic cryptographic golden-anchor checkpoint evaluation paired with exact-`Z` atomic rollback (`atomic_rollback_exact_z`)**.
@@ -116,7 +119,9 @@ Correlated peer-approval echo across multi-round LLM audit councils forms a genu
 | :--- | :---: | :---: | :---: | :---: |
 | `M_MajVote` (2-round majority) | `2.92%` | baseline | `100.00%` | — |
 | `M_TempScale` (`T = 2.2`) | `17.00%` | `+14.08 pp` | `99.42%` | — |
-| **`M_QSI_Council` (`k_qq=0.62, I=2.20`)** | **`68.58%`** | **`+65.67 pp`** | **`100.00%`** | **`15/15`** |
+| **`M_QSI_Council` (`k_qq=0.62, I=2.20`)** | **`68.58%`** | **`+65.67 pp`**<sup>†</sup> | **`100.00%`** | **`15/15`** |
+
+<sup>†</sup> *Exact unrounded trial-count subtraction across `15` seeds × `80` hidden-`P0` codebases (`1,200` trials): `(823 - 35) / 1200 = 788 / 1200 = +65.6667 pp -> +65.67 pp` (while independently rounded display cells `68.58% - 2.92%` differ by `0.01 pp`).*
 
 ---
 
